@@ -52,7 +52,7 @@ function nodes(kernel: Kernel, output: Balance, side: 'left'|'right') {
   }));
 }
 
-export function distribution(kernel: Kernel,output: Balance) {
+export function distribution(kernel: Kernel,output: Balance,confirmed?: Map<number,number>) {
   const {problem,support}=kernel;
   const active=new Set(support.active.map(e=>e.original));
   const excluded=new Map(support.excluded.map(e=>[e.id,e.cause]));
@@ -78,6 +78,9 @@ export function distribution(kernel: Kernel,output: Balance) {
     arcs:problem.arcs.map((edge,i)=>({
       id:edge.id,from:edge.from,to:edge.to,active:active.has(i),reason:excluded.get(edge.id)??null,
       cost:kernel.cost[i],flow:output.values?.[i]??null,
+      // The annotation exists only on estimates that carry confirmations;
+      // older artifacts keep exactly the report shape they were sealed with.
+      ...(confirmed===undefined?{}:{committed:confirmed.get(i)??0}),
     })),
   };
 }

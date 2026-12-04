@@ -1,0 +1,42 @@
+{
+  "commitments": {
+    "left": [
+      {
+        "id": "a",
+        "count": 1
+      },
+      {
+        "id": "b",
+        "count": 1
+      }
+    ],
+    "right": [
+      {
+        "id": "x",
+        "count": 1
+      },
+      {
+        "id": "y",
+        "count": 1
+      }
+    ]
+  },
+  "confirmed": [],
+  "acceptance": {
+    "total": 0.6,
+    "routes": [
+      {
+        "name": "cross",
+        "arcs": [
+          "ay",
+          "bx"
+        ],
+        "limit": 0.2,
+        "priority": 2
+      }
+    ]
+  },
+  "stability": {
+    "window": 0.5
+  }
+}

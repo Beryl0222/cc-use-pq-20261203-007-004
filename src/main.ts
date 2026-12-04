@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {canonical} from './artifact/canonical.js';
 import {distinguish,read,save} from './artifact/files.js';
-import {fromArtifact,replay,seal,solve} from './artifact/run.js';
+import {estimateOf,fromArtifact,replay,seal,solve} from './artifact/run.js';
 import {fit} from './analysis/calibrate.js';
 import {frontier} from './analysis/frontier.js';
 import {identification} from './analysis/identification.js';
@@ -17,9 +17,20 @@ import {closures} from './analysis/closures.js';
 import {checkDirection} from './analysis/check-direction.js';
 import {schedule} from './analysis/jobs.js';
 import {difference} from './analysis/metrics.js';
+import {readBoxRequest,boxes} from './analysis/boxes.js';
 import {readProblem,readRules} from './domain/problem.js';
 import {need,quantity,record} from './domain/validate.js';
 import {featureAdjoint,linearRules} from './numeric/adjoint.js';
+
+function summarise(result:ReturnType<typeof boxes>) {
+  if (result.state!=='allocated') return {state:result.state,reason:result.reason};
+  return {
+    state:result.state,status:result.acceptance.status,
+    deviation:result.deviation.total,acceptance:result.acceptance.total,
+    unstable:result.stability?.length??0,
+    tradeoffs:result.tradeoffs.length,
+  };
+}
 
 function count(args:string[],low:number,high=low) {
   need(args.length>=low && args.length<=high,'参数数量有误，使用 help 查看');
@@ -29,12 +40,12 @@ const optional = (path?:string) => path ? read(path) : Promise.resolve(undefined
 
 const methods = {
   async solve(args:string[]) {
-    count(args,2,4);
-    const [input,output,options,checkpoint]=args;
-    distinguish(output,input,options,checkpoint);
+    count(args,2,5);
+    const [input,output,options,checkpoint,confirmed]=args;
+    distinguish(output,input,options,checkpoint,confirmed);
     const p=readProblem(await read(input));
     const settings=readRules(await optional(options));
-    const document=seal(p,settings,await optional(checkpoint));
+    const document=seal(p,settings,await optional(checkpoint),await optional(confirmed));
     await save(output,document);
     const result=document.result;
     if (result.state==='infeasible') return {state:'infeasible',detail:result.stop,digest:document.digest};
@@ -86,6 +97,16 @@ const methods = {
     const out=fit(p,config,await read(request),await optional(checkpoint));
     await save(output,out);
     return {state:out.status,loss:out.loss,rounds:out.checkpoint.rounds};
+  },
+  async boxes(args:string[]) {
+    count(args,3);
+    const [estimate,request,output]=args;
+    distinguish(output,estimate,request);
+    const loaded=estimateOf(await read(estimate));
+    const req=readBoxRequest(loaded.problem,loaded.report,await read(request),loaded.confirmed);
+    const result=boxes(loaded.problem,loaded.kernel,loaded.output,loaded.report,req);
+    await save(output,result);
+    return summarise(result);
   },
   async compare(args:string[]) {
     count(args,3,4);
@@ -185,12 +206,13 @@ const methods = {
   },
 };
 const help=[
-  'solve PROBLEM OUTPUT [RULES] [CHECKPOINT]',
+  'solve PROBLEM OUTPUT [RULES] [CHECKPOINT] [CONFIRMED]',
   'checkpoint RESULT OUTPUT',
   'verify RESULT',
   'direction PROBLEM REQUEST OUTPUT',
   'adjoint PROBLEM REQUEST OUTPUT',
   'fit PROBLEM REQUEST OUTPUT [RULES] [CHECKPOINT]',
+  'boxes ESTIMATE REQUEST OUTPUT',
   'compare A B OUTPUT [MINIMUM_CHANGE]',
   'range PROBLEM QUERY OUTPUT',
   'frontier PROBLEM REQUEST OUTPUT [RULES]',
